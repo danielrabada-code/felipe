@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agenda del Servicio de Urología</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+        .header {
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+           
+        .calendar-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .calendar {
+            border: 1px solid #ccc;
+            padding: 10px;
+            width: 300px;
+        }
+        .calendar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .calendar-days {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+        }
+        .day {
+            text-align: center;
+            padding: 5px;
+            cursor: pointer;
+        }
+        .day.monday {
+            background-color: #e0f7fa;
+        }
+        .day.selected {
+            background-color: #007bff;
+            color: white;
+        }
+        .day.disabled {
+            color: #ccc;
+            cursor: not-allowed;
+        }
+        .agenda {
+            display: none;
+            margin-top: 20px;
+        }
+        .agenda-date {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .surgeries {
+            display: flex;
+            flex-direction: row;
+            justify-content: space-between;
+            gap: 20px;
+        }
+        .surgery {
+            border: 1px solid #ccc;
+            padding: 10px;
+            width: 22%;
+        }
+        .surgery label {
+            display: block;
+            margin-bottom: 5px;
+        }
+        .surgery input, .surgery textarea {
+            width: 100%;
+            margin-bottom: 10px;
+        }
+        .print-btn {
+            margin-top: 20px;
+            padding: 10px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        @media print {
+            .calendar-container, .print-btn {
+                display: none;
+            }
+            .agenda {
+                display: block !important;
+            }
+            .surgeries {
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        AGENDA DEL SERVICIO DE UROLOGIA DEL HOSPITAL SAN FELIPE - Dr. CAPRIOTTI FEDERICO, Dr. SEBASTIAN GARIMALDI, Dr. GERARDO RABADÁ
+    </div>
+           <button id="view-all-mondays" style="margin: 10px auto; display: block; padding: 10px 20px; background-color: #28a745; color: white; border: none; cursor: pointer; font-size: 16px;">
+            Ver Todos los Lunes Registrados
+           </button>
+
+    <div class="calendar-container">
+        <div class="calendar">
+            <div class="calendar-header">
+                <button id="prev-month">&lt;</button>
+                <span id="month-year"></span>
+                <button id="next-month">&gt;</button>
+            </div>
+            <div class="calendar-days-header calendar-days">
+                <div>Dom</div>
+                <div>Lun</div>
+                <div>Mar</div>
+                <div>Mié</div>
+                <div>Jue</div>
+                <div>Vie</div>
+                <div>Sáb</div>
+            </div>
+            <div id="calendar-days" class="calendar-days"></div>
+        </div>
+    </div>
+
+    <div class="agenda" id="agenda">
+        <div class="agenda-date" id="selected-date"></div>
+        <div class="surgeries" id="surgeries-section">
+            <!-- Las cuatro cirugías se generarán aquí dinámicamente -->
+        </div>
+        <button class="print-btn" onclick="printSurgeries()">Imprimir Sección de Cirugías</button>
+        <button class="print-btn" onclick="saveAgenda()" style="margin-left: 10px; background-color: #28a745;">Guardar Agenda</button>
+    </div>
+
+    <script>
+        let currentDate = new Date(2025, 10, 16); // Fecha inicial: 16 de noviembre de 2025
+        let selectedMonday = null;
+
+        const monthNames = [
+            "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+            "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+        ];
+
+        const dayNames = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+function saveAgenda() {
+    if (!selectedMonday) {
+        alert("Por favor, selecciona un lunes primero.");
+        return;
+    }
+
+    const agendaData = {
+        date: selectedMonday.toISOString(),
+        surgeries: []
+    };
+
+    const surgeryDivs = document.querySelectorAll('.surgery');
+    surgeryDivs.forEach((surgery, index) => {
+        const inputs = surgery.querySelectorAll('input, textarea');
+        const surgeryData = {
+            nombre: inputs[0].value,
+            celular: inputs[1].value,
+            tipoCirugia: inputs[2].value,
+            visitaPreanestesica: inputs[3].value,
+            pedidoSangre: inputs[4].value,
+            estudiosPrequirurgicos: inputs[5].value
+        };
+        agendaData.surgeries.push(surgeryData);
+    });
+
+    // Guardar en localStorage usando la fecha como clave
+    const dateKey = selectedMonday.toISOString().split('T')[0]; // YYYY-MM-DD
+    localStorage.setItem(`agenda_${dateKey}`, JSON.stringify(agendaData));
+
+    alert(`Agenda del ${formatDate(selectedMonday)} guardada correctamente.`);
+}
+
+function loadSavedAgenda() {
+    if (!selectedMonday) return;
+
+    const dateKey = selectedMonday.toISOString().split('T')[0];
+    const savedData = localStorage.getItem(`agenda_${dateKey}`);
+
+    if (savedData) {
+        const agendaData = JSON.parse(savedData);
+        const surgeryDivs = document.querySelectorAll('.surgery');
+        agendaData.surgeries.forEach((surgery, index) => {
+            if (surgeryDivs[index]) {
+                const inputs = surgeryDivs[index].querySelectorAll('input, textarea');
+                inputs[0].value = surgery.nombre || '';
+                inputs[1].value = surgery.celular || '';
+                inputs[2].value = surgery.tipoCirugia || '';
+                inputs[3].value = surgery.visitaPreanestesica || '';
+                inputs[4].value = surgery.pedidoSangre || '';
+                inputs[5].value = surgery.estudiosPrequirurgicos || '';
+            }
+        });
+    }
+}
+
+// Función auxiliar para formatear fecha
+function formatDate(date) {
+    return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
+}
+
+        function renderCalendar() {
+            const month = currentDate.getMonth();
+            const year = currentDate.getFullYear();
+            document.getElementById('month-year').textContent = `${monthNames[month]} ${year}`;
+
+            const calendarDays = document.getElementById('calendar-days');
+            calendarDays.innerHTML = '';
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            for (let i = 0; i < firstDay; i++) {
+                const emptyDay = document.createElement('div');
+                emptyDay.classList.add('day', 'disabled');
+                calendarDays.appendChild(emptyDay);
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dayElement = document.createElement('div');
+                dayElement.textContent = day;
+                dayElement.classList.add('day');
+                const date = new Date(year, month, day);
+                if (date.getDay() === 1) { // Lunes
+                    dayElement.classList.add('monday');
+                    dayElement.addEventListener('click', () => selectMonday(date));
+                } else {
+                    dayElement.classList.add('disabled');
+                }
+                calendarDays.appendChild(dayElement);
+            }
+
+            if (selectedMonday && selectedMonday.getMonth() === month && selectedMonday.getFullYear() === year) {
+                const selectedDayElement = calendarDays.querySelector(`.day:nth-child(${firstDay + selectedMonday.getDate()})`);
+                if (selectedDayElement) {
+                    selectedDayElement.classList.add('selected');
+                }
+            }
+        }
+
+        function selectMonday(date) {
+    selectedMonday = date;
+    const formattedDate = `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
+    document.getElementById('selected-date').textContent = `Agenda para el lunes ${formattedDate}`;
+    
+    // Cargar datos guardados para este lunes
+    const key = date.toISOString().split('T')[0]; // YYYY-MM-DD
+    const savedData = JSON.parse(localStorage.getItem(key) || '[]');
+    
+    renderAgenda(savedData);
+    document.getElementById('agenda').style.display = 'block';
+    renderCalendar();
+}
+
+       function renderAgenda(savedData = []) {
+    const surgeriesSection = document.getElementById('surgeries-section');
+    surgeriesSection.innerHTML = '';
+    const dateKey = selectedMonday.toISOString().split('T')[0];
+
+    for (let i = 0; i < 4; i++) {
+        const surgeryDiv = document.createElement('div');
+        surgeryDiv.classList.add('surgery');
+        const surgery = savedData[i] || { name: '', phone: '', type: '', preanes: '', blood: '', studies: '' };
+
+        surgeryDiv.innerHTML = `
+            <h3>Cirugía ${i + 1}</h3>
+            <label>Nombre y Apellido:</label>
+            <input type="text" class="name" value="${surgery.name || ''}" placeholder="Ej: Juan Pérez">
+            <label>Celular:</label>
+            <input type="text" class="phone" value="${surgery.phone || ''}">
+            <label>Tipo de Cirugía:</label>
+            <input type="text" class="type" value="${surgery.type || ''}" placeholder="Ej: Prostatectomía">
+            <label>Visita Preanestésica:</label>
+            <textarea class="preanes">${surgery.preanes || ''}</textarea>
+            <label>Pedido de Sangre:</label>
+            <textarea class="blood">${surgery.blood || ''}</textarea>
+            <label>Estudios Prequirúrgicos:</label>
+            <textarea class="studies">${surgery.studies || ''}</textarea>
+        `;
+        surgeriesSection.appendChild(surgeryDiv);
+    }
+
+    // Guardar al cambiar cualquier campo
+    surgeriesSection.querySelectorAll('input, textarea').forEach(input => {
+        input.addEventListener('input', () => {
+            const data = [];
+            document.querySelectorAll('.surgery').forEach(s => {
+                data.push({
+                    name: s.querySelector('.name').value,
+                    phone: s.querySelector('.phone').value,
+                    type: s.querySelector('.type').value,
+                    preanes: s.querySelector('.preanes').value,
+                    blood: s.querySelector('.blood').value,
+                    studies: s.querySelector('.studies').value
+                });
+            });
+            localStorage.setItem(dateKey, JSON.stringify(data));
+        });
+    });
+}
+
+        function printSurgeries() {
+            window.print();
+        }
+
+        document.getElementById('prev-month').addEventListener('click', () => {
+            currentDate.setMonth(currentDate.getMonth() - 1);
+            renderCalendar();
+        });
+
+        document.getElementById('next-month').addEventListener('click', () => {
+            currentDate.setMonth(currentDate.getMonth() + 1);
+            renderCalendar();
+        });
+        document.getElementById('view-all-mondays').addEventListener('click', () => {
+             window.open('lunes-registrados.html', '_blank');
+        });
+
+        renderCalendar();
+    </script>
+</body>
+</html>
